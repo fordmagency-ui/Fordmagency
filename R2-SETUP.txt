@@ -1,0 +1,103 @@
+FOR DM: Cloudflare R2 media and Pages dashboard deployment
+
+The website now loads the six oversized assets directly from the public R2
+bucket fordmagency. The six oversized originals and their upload copies were
+removed from this project after verifying the R2 objects.
+Active development URL:
+    https://pub-14df36715a0e4ed8a6e8f0d8e072eecd.r2.dev
+The objects are at the bucket ROOT, not inside a media folder.
+Files are served without re-encoding. No API credentials are in the website.
+
+1. In the Cloudflare dashboard, open Storage & databases > R2 object storage.
+   Enable R2 if necessary, review any billing requirements, and create a bucket
+   named fordmagency. Check Cloudflare pricing before accepting charges.
+
+2. Open the bucket > Settings > Custom Domains > Add.
+   Connect media.fordmagency.com and wait until its status is Active.
+   The fordmagency.com zone must be in the same Cloudflare account.
+   Keep fordmagency.com itself connected to the website, not the R2 bucket.
+
+   If the domain is not ready, Settings > Public Development URL can provide
+   a pub-....r2.dev URL for testing. That URL is rate-limited and is not
+   recommended for production. Never use the private S3 API endpoint.
+
+3. Install Node.js 20 or later if the node command is unavailable.
+   From C:\fordmagency, run:
+       npm install
+       node scripts\build-pages.mjs
+   The build generates responsive, lossless WebP variants for local images
+   and the R2 founder portrait. It adds picture sources, intrinsic dimensions,
+   lazy loading below the fold, and high-priority cover image preloads to the
+   generated HTML. Original images remain unchanged for full-size previews.
+   Each build refreshes pages-upload and removes unused generated variants;
+   edit the source files rather than the generated output.
+   If a lossless WebP variant would be larger than its original, the responsive
+   source set uses the original instead; it never trades image quality for size.
+   Develop and preview the generated pages-upload folder to see these variants.
+   The R2 portrait is cached in .cache\images\lingesh.png (never deployed).
+   Delete only that cached file when intentionally replacing the R2 portrait,
+   then rebuild. The next build downloads the updated portrait.
+   The --prepare-r2 command is only for future uploads when you have restored
+   the original files to their source paths. Those files are no longer local.
+
+4. Open the bucket > Objects > Upload. Upload the SIX FILES inside r2-upload
+   to the bucket root, not inside an extra r2-upload folder:
+       lingesh.png
+       Marketing 2.mp4
+       V-4.mp4
+       V-5.mp4
+       V-6.mp4
+       V-7.mp4
+   Preserve these case-sensitive names. PNG content type must be image/png;
+   MP4 content type must be video/mp4.
+   An earlier staging folder may still contain Marketing-2.mp4. That old name
+   is not the live object's name: upload Marketing 2.mp4, not Marketing-2.mp4.
+
+5. Verify all six remote files against their recorded original hashes:
+       node scripts\verify-r2.mjs
+   This downloads approximately 386 MiB to compare full SHA-256 hashes.
+   It also verifies MIME types, file lengths, and video Range requests.
+   Local copies are not required. Update the recorded baselines in
+   scripts\verify-r2.mjs when intentionally replacing R2 media.
+   The videos should play and allow seeking. Native image/video tags used by
+   this site do not require a new client-side fetch or a CORS configuration.
+   If you later add cross-origin fetch or canvas usage, configure R2 CORS.
+
+6. Build the Pages upload folder using the configured development URL:
+       node scripts\build-pages.mjs
+   Before production, connect media.fordmagency.com as described above.
+   Then build using that active custom domain:
+       node scripts\build-pages.mjs --r2-base-url https://media.fordmagency.com
+   To change the default URLs in the source project and integrity verifier,
+   update r2BaseUrl in scripts\build-pages.mjs and the six src attributes in
+   story.html and work.html to the active custom domain. Run the verifier again.
+   The tool rewrites existing R2 URLs when changing domains, excludes all six large files, and refuses
+   to produce a successful build if any deployment file is 25 MiB or larger.
+
+7. Deploy only the pages-upload folder to the fordmagency Pages project.
+   From C:\fordmagency, run:
+       npm run deploy
+   Or, after building, run:
+       wrangler pages deploy --branch main
+   The wrangler.jsonc config uses the existing build output for Pages.
+   Production branch: main. Pages address: https://fordmagency.pages.dev
+   Connect fordmagency.com under the Pages project's Custom domains.
+   If migrating from Workers Static Assets, verify the Pages deployment first,
+   then detach only the old Worker's fordmagency.com custom domain and point
+   the apex CNAME to fordmagency.pages.dev. Keep the old Worker for rollback.
+
+   Do not upload C:\fordmagency, r2-upload, or the original source folder.
+
+After website or media edits, rerun preparation, upload any changed R2 objects,
+and rebuild pages-upload. If you change an object but retain its URL, purge its
+cached URL when using a custom domain. Keep R2 API secrets out of frontend code.
+
+Tests:
+    npm test
+    Run wrangler pages dev --ip 127.0.0.1 --port 8787 in one terminal, then run
+    npm run test:ui in another. Browser tests use installed Google Chrome and
+    cover desktop, tablet, mobile and narrow mobile layouts.
+
+Official instructions:
+https://developers.cloudflare.com/r2/buckets/public-buckets/
+https://developers.cloudflare.com/pages/get-started/direct-upload/
