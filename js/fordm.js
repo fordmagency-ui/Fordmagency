@@ -168,11 +168,8 @@ $(document).ready(function () {
     }
 
     /* ---------- 11. CONTACT FORM ---------- */
-    // Static site: there is no server to send mail. Set CONTACT_FORM_ENDPOINT to a
-    // form backend such as https://formspree.io or https://web3forms.com to post the
-    // form over fetch; until then submissions fall back to opening the visitor's mail app.
-    var CONTACT_FORM_ENDPOINT = '';
-    var SUCCESS_MESSAGE = 'Thank you! Your message has been sent. We\'ll be in touch to discuss your next chapter.';
+    var CONTACT_FORM_ENDPOINT = '/api/contact';
+    var SUCCESS_MESSAGE = 'Thank you! Your message has been received. We\'ll be in touch to discuss your next chapter.';
 
     function showFormSuccess($form, message) {
         $('#formSuccess').removeClass('error').text(message).slideDown(300);
@@ -206,43 +203,29 @@ $(document).ready(function () {
 
         if (!valid) return;
 
-        // Honeypot: bots that fill the hidden field get a fake success, nothing is sent.
-        if ($form.find('[name="Website"]').val()) {
-            showFormSuccess($form, SUCCESS_MESSAGE);
-            return;
-        }
-
         var $btn = $form.find('button[type="submit"]');
         var originalHtml = $btn.html();
         $btn.prop('disabled', true).html('<i class="fa-solid fa-circle-notch fa-spin"></i> Sending...');
 
-        if (CONTACT_FORM_ENDPOINT) {
-            fetch(CONTACT_FORM_ENDPOINT, {
-                method: 'POST',
-                body: new FormData($form[0]),
-                headers: { 'Accept': 'application/json' }
-            })
-                .then(function (response) {
-                    if (!response.ok) throw new Error('Unable to send your message.');
+        fetch(CONTACT_FORM_ENDPOINT, {
+            method: 'POST',
+            body: new FormData($form[0]),
+            headers: { 'Accept': 'application/json' }
+        })
+            .then(function (response) {
+                return response.json().then(function (result) {
+                    if (!response.ok || result.success !== true) {
+                        throw new Error(result.error || 'We could not send your message. Please try again later.');
+                    }
                     showFormSuccess($form, SUCCESS_MESSAGE);
-                })
-                .catch(function (error) {
-                    showFormError(error.message || 'We could not send your message. Please try again later.');
-                })
-                .finally(function () {
-                    $btn.prop('disabled', false).html(originalHtml);
                 });
-        } else {
-            var subject = encodeURIComponent('New Enquiry Received');
-            var body = encodeURIComponent(
-                'From: Mr. ' + $('#cfName').val() + '\n' +
-                'Phone: ' + $('#cfPhone').val() + '\n' +
-                'Enquiry: ' + $('#cfMsg').val()
-            );
-            window.location.href = 'mailto:info@fordmagency.com?subject=' + subject + '&body=' + body;
-            showFormSuccess($form, 'Thank you! Your email app should now open with your message ready to send.');
-            $btn.prop('disabled', false).html(originalHtml);
-        }
+            })
+            .catch(function (error) {
+                showFormError(error.message || 'We could not send your message. Please try again later.');
+            })
+            .finally(function () {
+                $btn.prop('disabled', false).html(originalHtml);
+            });
     });
 
     var imageDialog = document.getElementById('workImageModal');
@@ -274,7 +257,7 @@ $(document).ready(function () {
                             .text('Unable to load ' + $image.attr('alt') + '. Close the preview and try again.')
                             .appendTo($figure);
                     })
-                    .appendTo($figure).attr('src', $image.prop('src'));
+                    .appendTo($figure).attr('src', $image.attr('data-preview') || $image.prop('src'));
             });
         }
 

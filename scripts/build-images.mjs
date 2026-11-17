@@ -62,14 +62,17 @@ export async function optimizeImages(root, portraitUrl) {
         const widths = [...new Set([320, 640, 960, 1440, 1920, 2560, maxWidth]
             .filter(size => size <= maxWidth))].sort((a, b) => a - b);
         const stem = basename(decodeURI(source)).replace(/\.[^.]+$/, '').replace(/[^a-z0-9-]/gi, '-').toLowerCase();
-        const hash = createHash('sha256').update(input).update('lossless-webp-v1').digest('hex').slice(0, 12);
+        const isSocialPoster = decodeURI(source).startsWith('images/media/Social Media Posters/');
+        const encoding = isSocialPoster ? { quality: 82, effort: 4 } : { lossless: true, effort: 4 };
+        const hash = createHash('sha256').update(input)
+            .update(isSocialPoster ? 'social-webp-q82-v1' : 'lossless-webp-v1').digest('hex').slice(0, 12);
         let variants = [];
         for (const size of widths) {
             const name = `${stem}-${hash}-${size}.webp`;
             const path = join(directory, name);
             if (!existsSync(path)) {
                 await sharp(input).rotate().resize({ width: size, withoutEnlargement: true })
-                    .webp({ lossless: true, effort: 4 }).toFile(path);
+                    .webp(encoding).toFile(path);
             }
             variants.push({ width: size, url: `images/media/responsive/${name}` });
         }
@@ -83,7 +86,7 @@ export async function optimizeImages(root, portraitUrl) {
                 retainedVariants.add(basename(variant.url));
             }
         }
-        images.set(source, { width, height, variants });
+        images.set(source, { width, height, variants, isSocialPoster });
     }
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
         if (entry.isFile() && entry.name.endsWith('.webp') && !retainedVariants.has(entry.name)) {
@@ -124,6 +127,11 @@ export function responsiveHtml(html, page, images) {
             return tag;
         }
         tag = setAttribute(setAttribute(tag, 'width', image.width), 'height', image.height);
+        if (image.isSocialPoster) {
+            const fallback = image.variants.find(variant => variant.width >= 640) || image.variants.at(-1);
+            tag = setAttribute(tag, 'src', fallback.url);
+            tag = setAttribute(tag, 'data-preview', image.variants.at(-1).url);
+        }
         const className = attribute(tag, 'class');
         const pairClass = ['logo-primary', 'logo-secondary'].includes(className) ? className : '';
         if (pairClass) tag = tag.replace(/\sclass=["'][^"']*["']/, '');

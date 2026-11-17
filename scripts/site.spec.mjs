@@ -116,7 +116,7 @@ test('homepage typography, removals, contact links and showreel navigation', asy
     const errors = await open(page, '/');
     await expect(page.locator('video, .showreel-frame, .hero-eyebrow')).toHaveCount(0);
     await expect(page.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:+917871135423');
-    await expect(page.locator('a[href^="tel:"]')).toHaveText('+917871135423');
+    await expect(page.locator('a[href^="tel:"]')).toHaveText('+91 78711 35423');
     await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/917871135423');
     const typography = await page.evaluate(() => {
         const marquee = getComputedStyle(document.querySelector('.marquee-track span'));
@@ -136,6 +136,14 @@ test('homepage typography, removals, contact links and showreel navigation', asy
     expect(typography.matches).toBe(true);
     expect(typography.uppercase).toBe(true);
     expect(typography.continuous).toBe(true);
+    const dotAlignment = await page.locator('.marquee-track span').first().evaluate(span => {
+        const range = document.createRange();
+        range.selectNode(span.firstChild);
+        const text = range.getBoundingClientRect();
+        const dot = span.querySelector('i').getBoundingClientRect();
+        return Math.abs((text.top + text.bottom) / 2 - (dot.top + dot.bottom) / 2);
+    });
+    expect(dotAlignment).toBeLessThanOrEqual(2);
     expect(typography.padding).toBeGreaterThanOrEqual(typography.fontSize * .15);
     await page.locator('.marquee-band').hover();
     const before = await page.locator('.marquee-track').evaluate(element => getComputedStyle(element).transform);
@@ -144,7 +152,10 @@ test('homepage typography, removals, contact links and showreel navigation', asy
     for (const image of await page.locator('.w-img img').all()) {
         await image.scrollIntoViewIfNeeded();
         await image.evaluate(element => element.decode());
-        const sources = await image.evaluate(element => ({ original: element.src, selected: element.currentSrc }));
+        const sources = await image.evaluate(element => ({
+            original: element.dataset.preview ? new URL(element.dataset.preview, document.baseURI).href : element.src,
+            selected: element.currentSrc
+        }));
         expect(deployedAssetSize(sources.selected)).toBeLessThanOrEqual(deployedAssetSize(sources.original));
     }
     await page.getByRole('link', { name: 'Watch Showreel' }).click();
@@ -220,7 +231,7 @@ test('six paired logo cards crossfade and open both original images side by side
     expect(errors).toEqual([]);
 });
 
-test('replacement poster gallery loads responsive WebP and opens original images', async ({ page }) => {
+test('replacement poster gallery loads lightweight thumbnails and enlarged previews', async ({ page }) => {
     const errors = await open(page, '/work');
     await page.getByRole('tab', { name: 'Social Media Poster' }).click();
     await expect(page.locator('#social .reference-work-card')).toHaveCount(5);
@@ -228,7 +239,7 @@ test('replacement poster gallery loads responsive WebP and opens original images
     for (let index = 0; index < 5; index++) {
         const image = images.nth(index);
         await image.scrollIntoViewIfNeeded();
-        await expect(image).toHaveAttribute('src', new RegExp(`Social%20Media%20Posters/PF%20FILE-0${index + 1}\\.jpg$`));
+        await expect(image).toHaveAttribute('src', new RegExp(`pf-file-0${index + 1}-.*-640\\.webp$`));
         await expect.poll(() => image.evaluate(element => element.complete && element.naturalWidth > 0 && element.currentSrc.endsWith('.webp'))).toBe(true);
         await expect(image).toHaveAttribute('loading', 'lazy');
         await expect(image).toHaveAttribute('decoding', 'async');
@@ -240,8 +251,12 @@ test('replacement poster gallery loads responsive WebP and opens original images
         expect(sizing.reserved).toBe(true);
         expect(sizing.natural).toBeLessThan(5625);
         expect(sizing.ratio).toBeCloseTo(1.25, 1);
+        const selected = await image.evaluate(element => element.currentSrc);
+        expect(deployedAssetSize(selected)).toBeLessThan(150 * 1024);
         await image.click();
-        await expect(page.locator('#workImageModal img')).toHaveAttribute('src', new RegExp(`Social%20Media%20Posters/PF%20FILE-0${index + 1}\\.jpg$`));
+        await expect(page.locator('#workImageModal img')).toHaveAttribute('src', new RegExp(`pf-file-0${index + 1}-.*-1920\\.webp$`));
+        const preview = await page.locator('#workImageModal img').getAttribute('src');
+        expect(deployedAssetSize(new URL(preview, page.url()).href)).toBeLessThan(350 * 1024);
         await page.locator('#workImageModal img').evaluate(element => element.decode());
         await expect(page.locator('#workImageModal img')).toBeVisible();
         await expect(page.locator('#workImageModal [role="alert"]')).toHaveCount(0);

@@ -1,6 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "fordmagency",
+  "name": "fordmagency-static",
+  "main": "./worker.mjs",
   "compatibility_date": "2026-11-13",
-  "pages_build_output_dir": "./pages-upload"
+  "assets": {
+    "directory": "./pages-upload",
+    "binding": "ASSETS"
+  },
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "remote": true,
+      "destination_address": "fordmagency@gmail.com"
+    }
+  ]
 }
