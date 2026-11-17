@@ -729,10 +729,8 @@ a {
 
 .marquee-track {
     display: flex;
-    gap: 48px;
     width: max-content;
     min-width: 200%;
-    padding-right: 48px;
     animation: marquee 26s linear infinite;
 }
 
@@ -745,13 +743,15 @@ a {
     text-transform: uppercase;
     white-space: nowrap;
     color: var(--muted);
-    display: flex;
+    display: grid;
+    grid-template-columns: max-content 1fr;
     align-items: center;
     gap: 48px;
+    padding-right: 48px;
 }
 
     .marquee-track span i {
-        flex: 0 0 12px;
+        justify-self: center;
         width: 12px;
         height: 12px;
         border-radius: 50%;

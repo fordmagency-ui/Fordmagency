@@ -118,6 +118,13 @@ test('homepage typography, removals, contact links and showreel navigation', asy
     await expect(page.locator('a[href^="tel:"]')).toHaveAttribute('href', 'tel:+917871135423');
     await expect(page.locator('a[href^="tel:"]')).toHaveText('+91 78711 35423');
     await expect(page.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute('href', 'https://wa.me/917871135423');
+    for (const [name, url] of [
+        ['Instagram', 'https://www.instagram.com/fordm_agency?xtok=MW90OWg2MW9lZHo3bA=='],
+        ['Facebook', 'https://www.facebook.com/share/1Qa7EhwgZK/'],
+        ['LinkedIn', 'https://www.linkedin.com/company/for-dm/']
+    ]) {
+        await expect(page.getByRole('link', { name, exact: true })).toHaveAttribute('href', url);
+    }
     const typography = await page.evaluate(() => {
         const marquee = getComputedStyle(document.querySelector('.marquee-track span'));
         const meta = getComputedStyle(document.querySelector('.hero-meta'));
@@ -144,6 +151,20 @@ test('homepage typography, removals, contact links and showreel navigation', asy
         return Math.abs((text.top + text.bottom) / 2 - (dot.top + dot.bottom) / 2);
     });
     expect(dotAlignment).toBeLessThanOrEqual(2);
+    const horizontalAlignment = await page.locator('.marquee-track').evaluate(track => {
+        function textBounds(span) {
+            const range = document.createRange();
+            range.selectNode(span.firstChild);
+            return range.getBoundingClientRect();
+        }
+        return [...track.children].slice(0, -1).map((span, index) => {
+            const left = textBounds(span).right;
+            const right = textBounds(track.children[index + 1]).left;
+            const dot = span.querySelector('i').getBoundingClientRect();
+            return Math.abs((dot.left + dot.right) / 2 - (left + right) / 2);
+        });
+    });
+    for (const offset of horizontalAlignment) expect(offset).toBeLessThanOrEqual(1);
     expect(typography.padding).toBeGreaterThanOrEqual(typography.fontSize * .15);
     await page.locator('.marquee-band').hover();
     const before = await page.locator('.marquee-track').evaluate(element => getComputedStyle(element).transform);
@@ -290,6 +311,28 @@ test('a failed paired preview keeps the other image visible and recovers when re
     await expect(page.locator('body')).not.toHaveCSS('overflow', 'hidden');
 });
 
+test('AI video tab replaces the web placeholders and plays its video', async ({ page }) => {
+    const errors = await open(page, '/work#ai-video');
+    await expect(page.getByRole('tab', { name: 'AI video' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByRole('tab', { name: 'UI & UX / Web' })).toHaveCount(0);
+    await expect(page.locator('#ai-video')).toBeVisible();
+    const video = page.locator('#ai-video video');
+    await expect(video).toHaveCount(1);
+    await expect(video).toHaveAttribute('controls', '');
+    await expect(video).toHaveAttribute('preload', 'metadata');
+    await expect.poll(() => video.evaluate(element => element.readyState), { timeout: 30000 }).toBeGreaterThanOrEqual(1);
+    const playback = await video.evaluate(async element => {
+        await element.play();
+        return { duration: element.duration, paused: element.paused, width: element.videoWidth };
+    });
+    expect(playback.duration).toBeGreaterThan(0);
+    expect(playback.paused).toBe(false);
+    expect(playback.width).toBeGreaterThan(0);
+    await video.evaluate(element => element.pause());
+    await expectNoOverflow(page);
+    expect(errors).toEqual([]);
+});
+
 test('updated portfolio captions fit each tab and food video appears only in Motion Graphics', async ({ page }) => {
     const errors = await open(page, '/work');
     const sections = [
@@ -316,7 +359,8 @@ test('updated portfolio captions fit each tab and food video appears only in Mot
             'Resort & Travel Promotions', 'Fashion & Textile Promotion', 'Fashion & Textile Promotion', 'Fashion & Textile Promotion'
         ]],
         ['Motion Graphics', '#motion-graphics', ['Corporate', 'Corporate', 'Food & Beverage'],
-            ['Corporate Brand motion graphics', 'Corporate Brand motion graphics', 'Food Commercials Motion graphics']]
+            ['Corporate Brand motion graphics', 'Corporate Brand motion graphics', 'Food Commercials Motion graphics']],
+        ['AI video', '#ai-video', ['Luxury Perfume Showcase']]
     ];
     for (const [tab, selector, headings, descriptions] of sections) {
         await page.getByRole('tab', { name: tab, exact: false }).click();
@@ -326,6 +370,7 @@ test('updated portfolio captions fit each tab and food video appears only in Mot
         await expectNoOverflow(page);
     }
     await expect(page.locator('#videos video[src$="V-8.MP4"]')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Motion Graphics' }).click();
     const foodVideo = page.locator('#motion-graphics video[src$="V-8.MP4"]');
     await expect(foodVideo).toHaveCount(1);
     await expect(foodVideo).toBeVisible();

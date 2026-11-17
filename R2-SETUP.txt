@@ -1,5 +1,14 @@
 FOR DM: Cloudflare R2 media and Pages dashboard deployment
 
+AI video addition:
+    The Work page's AI video tab uses images\media\AI Videos\Ai Video 1.mp4.
+    This file exceeds the 25 MiB static asset limit. The build excludes it
+    from pages-upload and rewrites its URL to the bucket-root object
+    Ai Video 1.mp4. Upload that file to the existing fordmagency R2 bucket
+    with content type video/mp4 before publishing the updated Work page:
+        wrangler r2 object put "fordmagency/Ai Video 1.mp4" --file "images\media\AI Videos\Ai Video 1.mp4" --content-type video/mp4 --remote
+    Keep the local original unchanged.
+
 The website now loads the six oversized assets directly from the public R2
 bucket fordmagency. The six oversized originals and their upload copies were
 removed from this project after verifying the R2 objects.

@@ -12,7 +12,7 @@ function fixture(t) {
     const root = mkdtempSync(join(tmpdir(), 'fordm-r2-test-'));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     for (const directory of ['css', 'js', 'lib', 'images/media/Videos',
-        'images/media/Motion Graphics', 'images/media/Individual Photos/Founders']) {
+        'images/media/Motion Graphics', 'images/media/Individual Photos/Founders', 'images/media/AI Videos']) {
         mkdirSync(join(root, ...directory.split('/')), { recursive: true });
     }
     for (const number of [4, 5, 6, 7]) {
@@ -20,6 +20,7 @@ function fixture(t) {
             Buffer.from([0, 255, number, 0, 128]));
     }
     writeFileSync(join(root, 'images', 'media', 'Motion Graphics', 'Marketing 2.mp4'), 'animation');
+    writeFileSync(join(root, 'images', 'media', 'AI Videos', 'Ai Video 1.mp4'), 'ai video');
     writeFileSync(join(root, 'images', 'media', 'Individual Photos', 'Founders', 'lingesh.png'), 'portrait');
     writeFileSync(join(root, 'images', 'local.png'), 'local image');
     writeFileSync(join(root, 'css', 'fordm.css'), '.hero { color: blue; }');
@@ -30,6 +31,7 @@ function fixture(t) {
         ...[4, 5, 6, 7].map(number =>
             `<video src="images/media/Videos/V-${number}.mp4" controls playsinline preload="metadata"></video>`),
         '<video src="images/media/Motion%20Graphics/Marketing%202.mp4" controls playsinline></video>',
+        '<video src="images/media/AI%20Videos/Ai%20Video%201.mp4" controls playsinline preload="metadata"></video>',
         '<img src="images/local.png">'
     ].join('\n'));
     return root;
@@ -38,7 +40,9 @@ function fixture(t) {
 test('R2 staging preserves bytes and Pages rewrites only remote media references', t => {
     const root = fixture(t);
     const upload = prepareR2(root);
-    assert.equal(readdirSync(upload).length, 6);
+    assert.equal(readdirSync(upload).length, 7);
+    assert.deepEqual(readFileSync(join(upload, 'Ai Video 1.mp4')),
+        readFileSync(join(root, 'images', 'media', 'AI Videos', 'Ai Video 1.mp4')));
     assert.deepEqual(readFileSync(join(upload, 'V-6.mp4')),
         readFileSync(join(root, 'images', 'media', 'Videos', 'V-6.mp4')));
     assert.deepEqual(readFileSync(join(upload, 'lingesh.png')),
@@ -48,6 +52,7 @@ test('R2 staging preserves bytes and Pages rewrites only remote media references
     assert.deepEqual(readFileSync(join(root, 'work.html')), original);
     const expected = original.toString()
         .replaceAll('images/media/Motion%20Graphics/Marketing%202.mp4', 'https://media.example.com/Marketing%202.mp4')
+        .replaceAll('images/media/AI%20Videos/Ai%20Video%201.mp4', 'https://media.example.com/Ai%20Video%201.mp4')
         .replace(/images\/media\/Videos\/(V-[4567]\.mp4)/g, 'https://media.example.com/$1');
     assert.equal(readFileSync(join(pages, 'work.html'), 'utf8'), expected);
     assert.equal(readFileSync(join(pages, 'story.html'), 'utf8'),
@@ -55,6 +60,7 @@ test('R2 staging preserves bytes and Pages rewrites only remote media references
     assert.deepEqual(readFileSync(join(pages, 'images', 'local.png')),
         readFileSync(join(root, 'images', 'local.png')));
     assert.ok(!existsSync(join(pages, 'images', 'media', 'Videos', 'V-6.mp4')));
+    assert.ok(!existsSync(join(pages, 'images', 'media', 'AI Videos', 'Ai Video 1.mp4')));
     assert.ok(!existsSync(join(pages, 'r2-upload')));
 });
 

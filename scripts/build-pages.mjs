@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const pagesLimit = 25 * 1024 * 1024;
 export const r2BaseUrl = 'https://pub-14df36715a0e4ed8a6e8f0d8e072eecd.r2.dev';
 export const media = [
+    { source: 'images/media/AI Videos/Ai Video 1.mp4', key: 'Ai Video 1.mp4' },
     { source: 'images/media/Individual Photos/Founders/lingesh.png', key: 'lingesh.png' },
     { source: 'images/media/Motion Graphics/Marketing 2.mp4', key: 'Marketing 2.mp4' },
     ...[4, 5, 6, 7].map(number => ({
@@ -155,7 +156,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
     const args = process.argv.slice(2);
     if (args.length === 1 && args[0] === '--prepare-r2') {
-        console.log(`Six byte-verified R2 upload files prepared in: ${prepareR2(root)}`);
+        console.log(`${media.length} byte-verified R2 upload files prepared in: ${prepareR2(root)}`);
     } else if (args.length === 0 || (args.length === 2 && args[0] === '--r2-base-url' && args[1])) {
         const { optimizeImages, responsiveHtml, responsiveCss } = await import('./build-images.mjs');
         const images = await optimizeImages(root, `${r2BaseUrl}/lingesh.png`);
