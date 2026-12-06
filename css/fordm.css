@@ -2429,6 +2429,9 @@ a.service-card:hover { color: var(--text); }
     .nav-cta { grid-column: 2; grid-row: 1; min-height: 44px; padding: 10px 18px; font-size: 10px; letter-spacing: 1px; }
     .nav-links { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; gap: 8px; }
     .nav-links a { display: inline-flex; align-items: center; min-height: 44px; font-size: 10px; letter-spacing: .6px; }
+    .section .row.g-5 { --bs-gutter-x: 1.5rem; }
+    .reveal-left, .reveal-right { transform: translateY(46px); }
+    .reveal-left.in, .reveal-right.in { transform: translateY(0); }
     .hero, .page-hero { padding-top: 166px; }
     [id] { scroll-margin-top: 142px; }
     .hero .hero-meta { gap: 16px 22px; margin-top: 36px; }
